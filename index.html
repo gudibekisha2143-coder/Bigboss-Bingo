@@ -10,7 +10,8 @@
     html, body {
       margin: 0;
       padding: 0;
-      min-height: 100%;
+      min-height: 100dvh;
+      max-width: 100vw;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: linear-gradient(180deg, #4c1d95 0%, #1e1b4b 38%, #0f172a 100%);
       color: #f8fafc;
@@ -247,7 +248,7 @@
     }
     .card-picker-wrap {
       width: 100%;
-      max-height: 290px;
+      max-height: clamp(190px, 34dvh, 290px);
       overflow-y: auto;
       padding: 8px;
       border-radius: 14px;
@@ -342,11 +343,13 @@
     #live-game {
       width: 100%;
       max-width: 440px;
-      min-height: 100dvh;
+      height: 100dvh;
+      max-height: 100dvh;
       padding: 6px 6px 10px;
       display: flex;
       flex-direction: column;
       gap: 6px;
+      overflow: hidden;
     }
     .live-hud {
       display: grid;
@@ -1029,8 +1032,15 @@
     let nextRoundTimeout = null;
     let nextRoundInterval = null;
 
+    const ADMIN_PHONE = '0917327381';
+    const ADMIN_WALLET_KEY = 'bigboss_admin_wallet_0917327381';
+
+    function normalizePhone(p) {
+      return String(p || '').replace(/[^0-9]/g, '');
+    }
+
     if (localStorage.getItem('bigboss_demo_balance') === null) {
-      localStorage.setItem('bigboss_demo_balance', '60');
+      localStorage.setItem('bigboss_demo_balance', '10');
     }
 
     function showRulesModal() {
@@ -1084,6 +1094,9 @@
           registeredAt: new Date().toISOString()
         };
         localStorage.setItem(REG_KEY, JSON.stringify(profile));
+        if (localStorage.getItem('bigboss_demo_balance') === null) {
+          localStorage.setItem('bigboss_demo_balance', '10');
+        }
         document.getElementById('register-gate').classList.add('hidden');
         renderWalletScreen();
         renderProfileScreen();
@@ -1390,8 +1403,8 @@
       document.getElementById('live-game').classList.remove('hidden');
 
       const gameId = 'BB' + Math.random().toString(36).slice(2, 8).toUpperCase();
-      const players = Math.max(chosen.length, 2);
-      const totalPot = players * currentStake;
+      const players = chosen.length;
+      const totalPot = chosen.length * currentStake;
       const winnerShare = Math.round(totalPot * 0.8 * 100) / 100;
       roundTotalPot = totalPot;
       document.getElementById('hud-game-id').textContent = gameId;
@@ -1581,23 +1594,31 @@
       roundFinished = true;
       stopAutoCall();
       const winSet = getWinningCellsSet(cardNum, modeLabel.includes('Manual')) || new Set();
-      const playersCount = Math.max(Number(document.getElementById('hud-players').textContent || '2'), 2);
-      const totalBet = roundTotalPot || (playersCount * currentStake);
+      const cardsCount = Math.max(selectedCards.size, 1);
+      const totalBet = roundTotalPot || (cardsCount * currentStake);
       const prize = Math.round(totalBet * 0.8 * 100) / 100;
       const ownerCut = Math.round(totalBet * 0.2 * 100) / 100;
       const profile = getRegisteredProfile();
       const playerName = profile?.username ? `@${profile.username}` : (profile?.name || 'You');
+      const isAdminUser = normalizePhone(profile?.phone) === normalizePhone(ADMIN_PHONE);
 
       const bal = Number(localStorage.getItem('bigboss_demo_balance') || '0') + prize;
       const wonCount = Number(localStorage.getItem('bigboss_games_won') || '0') + 1;
       const earned = Number(localStorage.getItem('bigboss_total_earning') || '0') + prize;
       const ownerTotal = Number(localStorage.getItem('bigboss_owner_cut') || '0') + ownerCut;
+      const adminWalletBal = Number(localStorage.getItem(ADMIN_WALLET_KEY) || '0') + ownerCut;
+
       localStorage.setItem('bigboss_demo_balance', String(bal));
       localStorage.setItem('bigboss_games_won', String(wonCount));
       localStorage.setItem('bigboss_total_earning', String(earned));
       localStorage.setItem('bigboss_owner_cut', String(ownerTotal));
+      localStorage.setItem(ADMIN_WALLET_KEY, String(adminWalletBal));
+
       recordWalletTx(`Bingo Win 80% (#${cardNum})`, prize);
-      recordWalletTx(`House Fee 20% (#${cardNum})`, -ownerCut);
+      recordWalletTx(`Admin Fee 20% -> ${ADMIN_PHONE}`, -ownerCut);
+      if (isAdminUser) {
+        recordWalletTx(`Admin Commission 20% (${ADMIN_PHONE})`, ownerCut);
+      }
       recordMatchHistory(true, currentStake, [...selectedCards], prize, 1);
 
       document.getElementById('winner-sub').textContent = `🎉 1 player won! Prize: ${prize} (80% of ${totalBet})` ;
@@ -1714,7 +1735,10 @@
       const badge = document.getElementById('wallet-verified-badge');
       badge.textContent = phone ? '✓ Verified' : 'Pending';
       badge.style.opacity = phone ? '1' : '0.65';
-      document.getElementById('wallet-main-amount').textContent = localStorage.getItem('bigboss_demo_balance') || '0';
+      const isAdmin = normalizePhone(phone) === normalizePhone(ADMIN_PHONE);
+      const adminCut = Number(localStorage.getItem(ADMIN_WALLET_KEY) || '0');
+      const mainDisplay = Number(localStorage.getItem('bigboss_demo_balance') || '0') + (isAdmin ? adminCut : 0);
+      document.getElementById('wallet-main-amount').textContent = String(mainDisplay);
       document.getElementById('wallet-play-amount').textContent = Number(localStorage.getItem('bigboss_play_wallet') || '0').toFixed(1);
     }
 

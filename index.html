@@ -210,7 +210,7 @@
     .g-col { background: #16a34a; }
     .o-col { background: #ea580c; }
 
-    /* Card Selector (1-400) */
+    /* Card Selector (1-600) */
     .selector-topbar {
       display: flex;
       justify-content: space-between;
@@ -1007,7 +1007,7 @@
     if (tg) { tg.ready(); tg.expand(); }
 
     const REG_KEY = 'bigboss_player_profile';
-    const TOTAL_CARDS = 400;
+    const TOTAL_CARDS = 600;
     const MAX_CARDS_PER_PLAYER = 2;
     const COUNTDOWN_SECONDS = 40;
 
@@ -1032,7 +1032,7 @@
     }
 
     function showRulesModal() {
-      alert('Bigboss Bingo Rules:\n1. Pick 1 or 2 Cartela cards (1-400).\n2. Complete any row, column, or diagonal to win.\n3. Automatic mode marks called numbers and claims BINGO for you.');
+      alert('Bigboss Bingo Rules:\n1. Pick 1 or 2 Cartela cards (1-600).\n2. Complete any row, column, or diagonal to win.\n3. Automatic mode marks called numbers and claims BINGO for you.');
     }
 
     function getRegisteredProfile() {
@@ -1088,33 +1088,54 @@
       });
     }
 
-    function seededRand(seed) {
-      let x = seed >>> 0;
-      return () => {
-        x = (x * 1664525 + 1013904223) >>> 0;
-        return x / 4294967296;
-      };
+    const roomDeckCache = {};
+
+    function cryptoRand() {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const buf = new Uint32Array(1);
+        window.crypto.getRandomValues(buf);
+        return buf[0] / 4294967296;
+      }
+      return Math.random();
+    }
+
+    function generateSingleRandomCard() {
+      const cols = [];
+      for (let c = 0; c < 5; c++) {
+        const min = c * 15 + 1;
+        const nums = Array.from({ length: 15 }, (_, i) => min + i);
+        for (let i = nums.length - 1; i > 0; i--) {
+          const j = Math.floor(cryptoRand() * (i + 1));
+          [nums[i], nums[j]] = [nums[j], nums[i]];
+        }
+        cols.push(nums.slice(0, 5));
+      }
+      return Array.from({ length: 5 }, (_, r) =>
+        Array.from({ length: 5 }, (_, c) => (r === 2 && c === 2 ? 'FREE' : cols[c][r]))
+      );
+    }
+
+    function cardSignature(grid) {
+      return grid.map(r => r.join(',')).join('|');
     }
 
     function buildRoomDeck(stake) {
+      const key = String(stake);
+      if (roomDeckCache[key]) return roomDeckCache[key];
+
       const deck = [];
-      for (let card = 1; card <= TOTAL_CARDS; card++) {
-        const rand = seededRand(stake * 10000 + card * 97);
-        const cols = [];
-        for (let c = 0; c < 5; c++) {
-          const min = c * 15 + 1;
-          const nums = Array.from({ length: 15 }, (_, i) => min + i);
-          for (let i = nums.length - 1; i > 0; i--) {
-            const j = Math.floor(rand() * (i + 1));
-            [nums[i], nums[j]] = [nums[j], nums[i]];
-          }
-          cols.push(nums.slice(0, 5));
+      const seen = new Set();
+      let safety = 0;
+      while (deck.length < TOTAL_CARDS && safety < TOTAL_CARDS * 25) {
+        safety++;
+        const grid = generateSingleRandomCard();
+        const sig = cardSignature(grid);
+        if (!seen.has(sig)) {
+          seen.add(sig);
+          deck.push(grid);
         }
-        const grid = Array.from({ length: 5 }, (_, r) =>
-          Array.from({ length: 5 }, (_, c) => (r === 2 && c === 2 ? 'FREE' : cols[c][r]))
-        );
-        deck.push(grid);
       }
+      roomDeckCache[key] = deck;
       return deck;
     }
 
@@ -1147,6 +1168,8 @@
 
     function openCardSelector(stake) {
       currentStake = stake;
+      buildRoomDeck(10);
+      buildRoomDeck(20);
       selectedCards.clear();
       stopCountdown(true);
       setBottomNavVisible(true);
@@ -1171,6 +1194,8 @@
     function refreshSelection() {
       stopCountdown(true);
       selectedCards.clear();
+      delete roomDeckCache[String(currentStake)];
+      buildRoomDeck(currentStake);
       render400CardGrid();
       renderSelectedCartelasSideBySide();
       syncHud();

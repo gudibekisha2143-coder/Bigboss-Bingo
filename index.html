@@ -601,6 +601,33 @@
     .wallet-card-label { font-size: 17px; font-weight: 600; color: #cbd5e1; }
     .wallet-main-amount { font-size: 24px; font-weight: 800; color: #fff; }
     .wallet-play-amount { font-size: 24px; font-weight: 800; color: #34d399; }
+    .wallet-action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 2px;
+      margin-bottom: 14px;
+    }
+    .wallet-action-btn {
+      border: 0;
+      border-radius: 14px;
+      padding: 15px 12px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+    .wallet-action-deposit {
+      background: linear-gradient(90deg, #10b981, #059669);
+    }
+    .wallet-action-withdraw {
+      background: linear-gradient(90deg, #f59e0b, #d97706);
+    }
     .wallet-tx-item {
       display: flex; justify-content: space-between; align-items: center;
       background: rgba(24, 28, 56, 0.92);
@@ -915,6 +942,14 @@
           <div class="wallet-balance-card">
             <div class="wallet-card-label">◎ Play Wallet</div>
             <div class="wallet-play-amount" id="wallet-play-amount">0.0</div>
+          </div>
+          <div class="wallet-action-row">
+            <button type="button" class="wallet-action-btn wallet-action-deposit" onclick="handleWalletDeposit()">
+              <span>💵</span><span>Deposit</span>
+            </button>
+            <button type="button" class="wallet-action-btn wallet-action-withdraw" onclick="handleWalletWithdraw()">
+              <span>💸</span><span>Withdraw</span>
+            </button>
           </div>
         </div>
         <div id="wallet-history-panel" class="hidden">
@@ -1740,6 +1775,46 @@
       const mainDisplay = Number(localStorage.getItem('bigboss_demo_balance') || '0') + (isAdmin ? adminCut : 0);
       document.getElementById('wallet-main-amount').textContent = String(mainDisplay);
       document.getElementById('wallet-play-amount').textContent = Number(localStorage.getItem('bigboss_play_wallet') || '0').toFixed(1);
+    }
+
+    function handleWalletDeposit() {
+      const input = prompt('Enter deposit amount (Birr):', '50');
+      if (input === null) return;
+      const amt = Number(input);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        alert('Please enter a valid deposit amount greater than 0.');
+        return;
+      }
+      const mainBal = Number(localStorage.getItem('bigboss_demo_balance') || '0') + amt;
+      localStorage.setItem('bigboss_demo_balance', String(mainBal));
+      recordWalletTx('Deposit', amt);
+      renderWalletScreen();
+      renderProfileScreen();
+      syncHud();
+      if (!document.getElementById('wallet-history-panel').classList.contains('hidden')) renderWalletHistory();
+      alert(`Deposit request of ${amt} Birr recorded.`);
+    }
+
+    function handleWalletWithdraw() {
+      const mainBal = Number(localStorage.getItem('bigboss_demo_balance') || '0');
+      const input = prompt(`Enter withdraw amount (Available: ${mainBal} Birr):`, '');
+      if (input === null) return;
+      const amt = Number(input);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        alert('Please enter a valid withdraw amount greater than 0.');
+        return;
+      }
+      if (amt > mainBal) {
+        alert(`Insufficient balance. Available Main Wallet: ${mainBal} Birr.`);
+        return;
+      }
+      localStorage.setItem('bigboss_demo_balance', String(mainBal - amt));
+      recordWalletTx('Withdraw', -amt);
+      renderWalletScreen();
+      renderProfileScreen();
+      syncHud();
+      if (!document.getElementById('wallet-history-panel').classList.contains('hidden')) renderWalletHistory();
+      alert(`Withdraw request of ${amt} Birr submitted.`);
     }
 
     function refreshWalletUI() {

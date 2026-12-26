@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101522">
+  <link rel="icon" href="data:,">
+  <title>Workers · Bigboss Bingo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101522;
+      --surface: #181f2f;
+      --surface-raised: #202a3d;
+      --border: #2b3549;
+      --text: #f4f6fb;
+      --muted: #9aa6ba;
+      --accent: #63d6ad;
+      --accent-strong: #1c9a74;
+      --warning: #f4bd68;
+      --danger: #f07878;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 85% -10%, rgb(43 118 105 / 18%), transparent 34rem),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 32px 0 56px; }
+    .topbar, .page-heading, .toolbar, .worker-heading, .worker-footer, .activity-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 750; letter-spacing: .02em; }
+    .brand-mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #70e4bd, #2b9c83);
+      color: #0c3028;
+      font-size: 15px;
+      font-weight: 900;
+    }
+    .topbar-link { color: var(--muted); text-decoration: none; }
+    .topbar-link:hover { color: var(--text); }
+    .page-heading { align-items: flex-end; margin: 46px 0 24px; }
+    .eyebrow { margin: 0 0 7px; color: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(30px, 5vw, 40px); line-height: 1.1; letter-spacing: -.04em; }
+    .subtitle { margin: 10px 0 0; color: var(--muted); }
+    .demo-badge {
+      flex: 0 0 auto;
+      padding: 7px 11px;
+      border: 1px solid rgb(244 189 104 / 38%);
+      border-radius: 999px;
+      background: rgb(244 189 104 / 9%);
+      color: var(--warning);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .notice {
+      display: flex;
+      gap: 11px;
+      align-items: flex-start;
+      margin-bottom: 24px;
+      padding: 13px 15px;
+      border: 1px solid rgb(244 189 104 / 23%);
+      border-radius: 12px;
+      background: rgb(244 189 104 / 6%);
+      color: #e7d2ad;
+      font-size: 13px;
+    }
+    .notice strong { color: var(--warning); }
+
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .metric, .worker-card, .activity-panel {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgb(29 38 56 / 95%), rgb(22 29 44 / 98%));
+    }
+    .metric { padding: 18px 20px; }
+    .metric-label { color: var(--muted); font-size: 13px; }
+    .metric-value { margin-top: 5px; font-size: 27px; font-weight: 760; letter-spacing: -.03em; }
+    .metric-value .online-dot { display: inline-block; width: 9px; height: 9px; margin: 0 9px 3px 0; border-radius: 50%; background: var(--accent); }
+
+    .toolbar { margin: 30px 0 14px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 7px; }
+    .filter-btn, .button {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color .15s, background .15s, transform .15s;
+    }
+    .filter-btn { padding: 8px 13px; color: var(--muted); font-size: 13px; }
+    .filter-btn[aria-pressed="true"] { border-color: rgb(99 214 173 / 45%); background: rgb(99 214 173 / 10%); color: var(--accent); }
+    .toolbar-actions { display: flex; gap: 9px; }
+    .button { padding: 9px 13px; font-size: 13px; font-weight: 700; }
+    .button:hover, .filter-btn:hover { border-color: #53617a; }
+    .button:active, .filter-btn:active { transform: translateY(1px); }
+    .button-primary { border-color: transparent; background: var(--accent); color: #10251f; }
+    .button-primary:hover { background: #7ae2c0; }
+    .button-danger { color: #ffaaaa; }
+    .button-small { padding: 7px 10px; }
+
+    .search-wrap { position: relative; margin-bottom: 12px; }
+    .search-wrap::before { position: absolute; top: 9px; left: 13px; color: var(--muted); content: "⌕"; font-size: 21px; line-height: 1; }
+    .search {
+      width: 100%;
+      padding: 10px 13px 10px 38px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      outline: none;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .search:focus { border-color: var(--accent-strong); }
+    .worker-list { display: grid; gap: 11px; }
+    .worker-card { padding: 18px 20px; }
+    .worker-heading { justify-content: flex-start; }
+    .worker-icon {
+      display: grid;
+      width: 43px;
+      height: 43px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: var(--surface-raised);
+      font-size: 19px;
+    }
+    .worker-name { margin: 0; font-size: 16px; font-weight: 730; }
+    .worker-id { margin: 3px 0 0; color: var(--muted); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-left: auto;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .status::before { width: 7px; height: 7px; border-radius: 50%; background: #788499; content: ""; }
+    .status-running { border-color: rgb(99 214 173 / 23%); background: rgb(99 214 173 / 7%); color: var(--accent); }
+    .status-running::before { background: var(--accent); box-shadow: 0 0 10px rgb(99 214 173 / 65%); }
+    .worker-description { margin: 15px 0 17px; color: var(--muted); font-size: 13px; }
+    .worker-footer { padding-top: 13px; border-top: 1px solid var(--border); }
+    .worker-meta { display: flex; flex-wrap: wrap; gap: 18px; color: var(--muted); font-size: 12px; }
+    .worker-meta strong { margin-left: 4px; color: #dce3ee; font-weight: 650; }
+    .worker-actions { display: flex; gap: 8px; }
+    .empty-state { padding: 32px 16px; color: var(--muted); text-align: center; }
+    .activity-panel { margin-top: 28px; padding: 18px 20px; }
+    .activity-heading { margin-bottom: 12px; }
+    .activity-heading h2 { margin: 0; font-size: 15px; }
+    .activity-heading span { color: var(--muted); font-size: 12px; }
+    .activity-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+    .activity-item { display: flex; gap: 10px; align-items: baseline; color: var(--muted); font-size: 12px; }
+    .activity-time { flex: 0 0 60px; color: #718099; font-variant-numeric: tabular-nums; }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 1;
+      max-width: min(400px, calc(100% - 40px));
+      padding: 12px 16px;
+      border: 1px solid rgb(99 214 173 / 35%);
+      border-radius: 12px;
+      background: #1b302d;
+      color: var(--text);
+      box-shadow: 0 10px 30px rgb(0 0 0 / 28%);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity .2s, transform .2s;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+
+    @media (max-width: 700px) {
+      .shell { width: min(100% - 28px, 560px); padding-top: 20px; }
+      .page-heading { align-items: flex-start; margin-top: 36px; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .metric:last-child { grid-column: span 2; }
+      .toolbar { align-items: flex-start; flex-direction: column; }
+      .toolbar-actions { width: 100%; }
+      .toolbar-actions .button { flex: 1; }
+    }
+    @media (max-width: 460px) {
+      .demo-badge { padding: 6px 8px; font-size: 11px; }
+      .worker-card { padding: 15px; }
+      .worker-heading { gap: 10px; }
+      .worker-icon { width: 38px; height: 38px; }
+      .status { padding: 5px 7px; font-size: 11px; }
+      .worker-footer { align-items: flex-start; flex-direction: column; }
+      .worker-meta { gap: 8px 14px; }
+      .worker-actions { width: 100%; }
+      .worker-actions .button { flex: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand topbar-link" href="index.html">
+        <span class="brand-mark" aria-hidden="true">B</span>
+        <span>BIGBOSS BINGO</span>
+      </a>
+      <a class="topbar-link" href="index.html">← Back to game</a>
+    </header>
+
+    <section class="page-heading" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Bot control center</p>
+        <h1 id="page-title">Workers</h1>
+        <p class="subtitle">Monitor the services that keep your bingo bot running.</p>
+      </div>
+      <span class="demo-badge">Demo dashboard</span>
+    </section>
+
+    <aside class="notice" role="note">
+      <span aria-hidden="true">ⓘ</span>
+      <span><strong>Preview only:</strong> worker data is sample data and these controls update this page only. Connect a bot backend/API to control live workers.</span>
+    </aside>
+
+    <section class="metrics" aria-label="Worker summary">
+      <article class="metric">
+        <div class="metric-label">Workers running</div>
+        <div class="metric-value"><span class="online-dot" aria-hidden="true"></span><span id="running-count">0</span><span> / </span><span id="total-count">0</span></div>
+      </article>
+      <article class="metric">
+        <div class="metric-label">Queued tasks</div>
+        <div class="metric-value" id="queued-count">0</div>
+      </article>
+      <article class="metric">
+        <div class="metric-label">Worker pool</div>
+        <div class="metric-value" id="pool-status">—</div>
+      </article>
+    </section>
+
+    <section aria-label="Manage workers">
+      <div class="toolbar">
+        <div class="filters" role="group" aria-label="Filter workers">
+          <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All workers</button>
+          <button class="filter-btn" type="button" data-filter="running" aria-pressed="false">Running</button>
+          <button class="filter-btn" type="button" data-filter="stopped" aria-pressed="false">Stopped</button>
+        </div>
+        <div class="toolbar-actions">
+          <button class="button button-danger" id="stop-all" type="button">Stop all</button>
+          <button class="button button-primary" id="start-all" type="button">Start all</button>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <label for="worker-search" class="visually-hidden">Search workers</label>
+        <input class="search" id="worker-search" type="search" placeholder="Search workers…" autocomplete="off">
+      </div>
+      <div class="worker-list" id="worker-list" aria-live="polite"></div>
+    </section>
+
+    <section class="activity-panel" aria-labelledby="activity-title">
+      <div class="activity-heading">
+        <h2 id="activity-title">Recent activity</h2>
+        <span>Session log</span>
+      </div>
+      <ul class="activity-list" id="activity-list" aria-live="polite"></ul>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const workers = [
+      { id: "worker-01", name: "Game coordinator", icon: "🎱", description: "Manages live bingo rounds, card assignments, and winner checks.", running: true, tasks: 4, uptime: "2h 18m" },
+      { id: "worker-02", name: "Telegram updates", icon: "✉️", description: "Receives player commands and sends game updates to Telegram chats.", running: true, tasks: 2, uptime: "2h 18m" },
+      { id: "worker-03", name: "Notification queue", icon: "🔔", description: "Delivers round reminders and winner announcements.", running: false, tasks: 0, uptime: "—" }
+    ];
+    let activeFilter = "all";
+    let toastTimer;
+    const activity = [
+      { time: "Just now", text: "Dashboard preview loaded with sample worker data." },
+      { time: "2m ago", text: "Telegram updates worker completed a health check." },
+      { time: "5m ago", text: "Game coordinator processed a bingo round." }
+    ];
+    const list = document.getElementById("worker-list");
+    const activityList = document.getElementById("activity-list");
+    const toast = document.getElementById("toast");
+
+    function render() {
+      const query = document.getElementById("worker-search").value.trim().toLowerCase();
+      const visibleWorkers = workers.filter(worker => {
+        const matchesFilter = activeFilter === "all" || (activeFilter === "running" ? worker.running : !worker.running);
+        const matchesQuery = `${worker.name} ${worker.id} ${worker.description}`.toLowerCase().includes(query);
+        return matchesFilter && matchesQuery;
+      });
+
+      document.getElementById("running-count").textContent = workers.filter(worker => worker.running).length;
+      document.getElementById("total-count").textContent = workers.length;
+      document.getElementById("queued-count").textContent = workers.reduce((total, worker) => total + (worker.running ? worker.tasks : 0), 0);
+      document.getElementById("pool-status").textContent = workers.some(worker => worker.running) ? "Online" : "Stopped";
+
+      list.innerHTML = visibleWorkers.length ? visibleWorkers.map(worker => `
+        <article class="worker-card">
+          <div class="worker-heading">
+            <span class="worker-icon" aria-hidden="true">${worker.icon}</span>
+            <div>
+              <h2 class="worker-name">${worker.name}</h2>
+              <p class="worker-id">${worker.id}</p>
+            </div>
+            <span class="status ${worker.running ? "status-running" : ""}">${worker.running ? "Running" : "Stopped"}</span>
+          </div>
+          <p class="worker-description">${worker.description}</p>
+          <div class="worker-footer">
+            <div class="worker-meta">
+              <span>Queued<strong>${worker.running ? worker.tasks : 0}</strong></span>
+              <span>Uptime<strong>${worker.running ? worker.uptime : "—"}</strong></span>
+            </div>
+            <div class="worker-actions">
+              ${worker.running ? `<button class="button button-small" type="button" data-action="restart" data-id="${worker.id}">Restart</button><button class="button button-danger button-small" type="button" data-action="stop" data-id="${worker.id}">Stop</button>` : `<button class="button button-primary button-small" type="button" data-action="start" data-id="${worker.id}">Start worker</button>`}
+            </div>
+          </div>
+        </article>
+      `).join("") : `<div class="empty-state">No workers match your search.</div>`;
+
+      activityList.innerHTML = activity.slice(0, 5).map(entry => `
+        <li class="activity-item"><span class="activity-time">${entry.time}</span><span>${entry.text}</span></li>
+      `).join("");
+    }
+
+    function logAction(text) {
+      activity.unshift({ time: "Just now", text });
+      activity.length = Math.min(activity.length, 5);
+      render();
+    }
+
+    function showToast(message) {
+      toast.textContent = `${message} (preview only)`;
+      toast.classList.add("visible");
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 2600);
+    }
+
+    document.querySelector(".filters").addEventListener("click", event => {
+      const button = event.target.closest("[data-filter]");
+      if (!button) return;
+      activeFilter = button.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach(filter => {
+        filter.setAttribute("aria-pressed", String(filter === button));
+      });
+      render();
+    });
+
+    document.getElementById("worker-search").addEventListener("input", render);
+
+    list.addEventListener("click", event => {
+      const button = event.target.closest("[data-action]");
+      if (!button) return;
+      const worker = workers.find(item => item.id === button.dataset.id);
+      if (!worker) return;
+      const action = button.dataset.action;
+      if (action === "start") {
+        worker.running = true;
+        worker.uptime = "Just started";
+      }
+      if (action === "stop") worker.running = false;
+      if (action === "restart") {
+        worker.running = true;
+        worker.uptime = "Just restarted";
+      }
+      const verb = action === "restart" ? "Restarted" : action === "start" ? "Started" : "Stopped";
+      logAction(`${verb} ${worker.name}.`);
+      showToast(`${verb} ${worker.name}`);
+    });
+
+    document.getElementById("start-all").addEventListener("click", () => {
+      workers.forEach(worker => {
+        if (!worker.running) worker.uptime = "Just started";
+        worker.running = true;
+      });
+      logAction("Started all workers.");
+      showToast("Started all workers");
+    });
+
+    document.getElementById("stop-all").addEventListener("click", () => {
+      workers.forEach(worker => { worker.running = false; });
+      logAction("Stopped all workers.");
+      showToast("Stopped all workers");
+    });
+
+    render();
+  </script>
+</body>
+</html>

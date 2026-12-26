@@ -1024,6 +1024,8 @@
     let liveCardGrids = {};
     let autoCallTimer = null;
     let roundFinished = false;
+    let roundBetDeducted = 0;
+    let roundTotalPot = 0;
     let nextRoundTimeout = null;
     let nextRoundInterval = null;
 
@@ -1171,6 +1173,8 @@
       buildRoomDeck(10);
       buildRoomDeck(20);
       selectedCards.clear();
+      roundBetDeducted = 0;
+      roundTotalPot = 0;
       stopCountdown(true);
       setBottomNavVisible(true);
 
@@ -1281,6 +1285,61 @@
       if (resetTo40) countdownRemaining = COUNTDOWN_SECONDS;
     }
 
+    let audioCtx = null;
+    function unlockAudio() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx && !audioCtx) audioCtx = new Ctx();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        if ('speechSynthesis' in window) {
+          speechSynthesis.getVoices();
+        }
+      } catch {}
+    }
+
+    function playCallChime() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(740, now);
+        osc.frequency.exponentialRampToValueAtTime(988, now + 0.11);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      } catch {}
+    }
+
+    function speakCalledNumber(letter, num) {
+      if (soundMuted) return;
+      playCallChime();
+      if ('speechSynthesis' in window) {
+        try {
+          const phrase = `${letter} ${num}`;
+          const u = new SpeechSynthesisUtterance(phrase);
+          u.lang = 'en-US';
+          u.rate = 1.0;
+          u.pitch = 1.05;
+          u.volume = 1.0;
+          const voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+          const preferred = voices.find(v => /en/i.test(v.lang));
+          if (preferred) u.voice = preferred;
+          speechSynthesis.cancel();
+          speechSynthesis.speak(u);
+        } catch {}
+      }
+    }
+
+    document.addEventListener('pointerdown', unlockAudio, { once: false, passive: true });
+
     function letterForNum(n) {
       if (n <= 15) return 'B';
       if (n <= 30) return 'I';
@@ -1289,19 +1348,56 @@
       return 'O';
     }
 
+    function deductStakeForSelectedCards() {
+      const chosen = [...selectedCards];
+      const betAmount = chosen.length * currentStake;
+      if (betAmount <= 0 || roundBetDeducted > 0) return true;
+
+      const mainBal = Number(localStorage.getItem('bigboss_demo_balance') || '0');
+      const playBal = Number(localStorage.getItem('bigboss_play_wallet') || '0');
+
+      if (mainBal >= betAmount) {
+        localStorage.setItem('bigboss_demo_balance', String(mainBal - betAmount));
+        roundBetDeducted = betAmount;
+        recordWalletTx(`Card Bet (${chosen.length}x ${currentStake})`, -betAmount);
+      } else if (mainBal + playBal >= betAmount) {
+        const fromMain = Math.min(mainBal, betAmount);
+        const fromPlay = betAmount - fromMain;
+        localStorage.setItem('bigboss_demo_balance', String(mainBal - fromMain));
+        localStorage.setItem('bigboss_play_wallet', String(playBal - fromPlay));
+        roundBetDeducted = betAmount;
+        recordWalletTx(`Card Bet (${chosen.length}x ${currentStake})`, -betAmount);
+      } else {
+        alert(`Insufficient balance. Need ${betAmount} to play ${chosen.length} card(s).`);
+        return false;
+      }
+      syncHud();
+      renderWalletScreen();
+      renderProfileScreen();
+      return true;
+    }
+
     function launchGameWithSelectedCards() {
       const chosen = [...selectedCards];
+      if (!chosen.length) return;
+      if (!deductStakeForSelectedCards()) {
+        backToLobbyFromSelector();
+        return;
+      }
+      unlockAudio();
       setBottomNavVisible(false);
       document.getElementById('card-selector').classList.add('hidden');
       document.getElementById('live-game').classList.remove('hidden');
 
       const gameId = 'BB' + Math.random().toString(36).slice(2, 8).toUpperCase();
       const players = Math.max(chosen.length, 2);
-      const derash = players * currentStake;
+      const totalPot = players * currentStake;
+      const winnerShare = Math.round(totalPot * 0.8 * 100) / 100;
+      roundTotalPot = totalPot;
       document.getElementById('hud-game-id').textContent = gameId;
       document.getElementById('hud-players').textContent = String(players);
       document.getElementById('hud-bet').textContent = String(currentStake);
-      document.getElementById('hud-derash').textContent = String(derash);
+      document.getElementById('hud-derash').textContent = String(winnerShare);
 
       resetLiveRound();
       startAutoCall();
@@ -1408,12 +1504,7 @@
 
       if (isAutomatic) { syncAutoMarks(); checkAutomaticWin(); }
 
-      if (!soundMuted && 'speechSynthesis' in window) {
-        const u = new SpeechSynthesisUtterance(`${letterForNum(num)} ${num}`);
-        u.rate = 1.05;
-        speechSynthesis.cancel();
-        speechSynthesis.speak(u);
-      }
+      speakCalledNumber(letterForNum(num), num);
     }
 
     function startAutoCall() {
@@ -1490,20 +1581,26 @@
       roundFinished = true;
       stopAutoCall();
       const winSet = getWinningCellsSet(cardNum, modeLabel.includes('Manual')) || new Set();
-      const prize = Number(document.getElementById('hud-derash').textContent || '0') || 0;
+      const playersCount = Math.max(Number(document.getElementById('hud-players').textContent || '2'), 2);
+      const totalBet = roundTotalPot || (playersCount * currentStake);
+      const prize = Math.round(totalBet * 0.8 * 100) / 100;
+      const ownerCut = Math.round(totalBet * 0.2 * 100) / 100;
       const profile = getRegisteredProfile();
       const playerName = profile?.username ? `@${profile.username}` : (profile?.name || 'You');
 
       const bal = Number(localStorage.getItem('bigboss_demo_balance') || '0') + prize;
       const wonCount = Number(localStorage.getItem('bigboss_games_won') || '0') + 1;
       const earned = Number(localStorage.getItem('bigboss_total_earning') || '0') + prize;
+      const ownerTotal = Number(localStorage.getItem('bigboss_owner_cut') || '0') + ownerCut;
       localStorage.setItem('bigboss_demo_balance', String(bal));
       localStorage.setItem('bigboss_games_won', String(wonCount));
       localStorage.setItem('bigboss_total_earning', String(earned));
-      recordWalletTx(`Bingo Win (#${cardNum})`, prize);
+      localStorage.setItem('bigboss_owner_cut', String(ownerTotal));
+      recordWalletTx(`Bingo Win 80% (#${cardNum})`, prize);
+      recordWalletTx(`House Fee 20% (#${cardNum})`, -ownerCut);
       recordMatchHistory(true, currentStake, [...selectedCards], prize, 1);
 
-      document.getElementById('winner-sub').textContent = '🎉 1 player won!';
+      document.getElementById('winner-sub').textContent = `🎉 1 player won! Prize: ${prize} (80% of ${totalBet})` ;
       document.getElementById('winning-cartela-title').textContent = `🏆 Winning Cartela : ${cardNum}`;
       document.getElementById('winner-pills').innerHTML = `
         <div class="winner-pill"><span class="chip">${playerName[0].toUpperCase()}</span><span>${playerName} #${cardNum}</span></div>`;

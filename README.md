@@ -7,7 +7,7 @@ Open `workers.html` to preview the worker control dashboard. It currently uses s
 
 ## Shared bingo caller voice
 
-The bingo caller uses prerecorded Amharic MP3 clips from `audio/am/` when they are available, with the bundled WAV clips in `audio/caller/` as a fallback. To generate the 75 number calls and the `start`, `bingo`, and `next` phrases, install Edge TTS and run:
+The bingo caller uses prerecorded Amharic MP3 clips from `audio/am/`. To generate the 75 number calls and the `start`, `bingo`, and `next` phrases, install Edge TTS and run:
 
 ```sh
 pip install edge-tts

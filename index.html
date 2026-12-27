@@ -31,12 +31,29 @@ let nextRoundTimeout = null;
 let nextRoundInterval = null;
 const ADMIN_PHONE = '0917327381';
 const ADMIN_WALLET_KEY = 'bigboss_admin_wallet_0917327381';
+const WALLET_MIGRATION_KEY = 'bigboss_wallet_balance_migration_v1';
 function normalizePhone(p) {
 return String(p || '').replace(/[^0-9]/g, '');
 }
-if (localStorage.getItem('bigboss_demo_balance') === null) {
-localStorage.setItem('bigboss_demo_balance', '10');
+function initializeWalletBalances() {
+const mainBalance = localStorage.getItem('bigboss_demo_balance');
+const playBalance = localStorage.getItem('bigboss_play_wallet');
+if (mainBalance === null && playBalance === null) {
+localStorage.setItem('bigboss_demo_balance', '0');
+localStorage.setItem('bigboss_play_wallet', '10');
+localStorage.setItem(WALLET_MIGRATION_KEY, '1');
+return;
 }
+if (mainBalance === null) localStorage.setItem('bigboss_demo_balance', '0');
+if (playBalance === null) localStorage.setItem('bigboss_play_wallet', '0');
+if (localStorage.getItem(WALLET_MIGRATION_KEY) === '1') return;
+const legacyMainBalance = Number(mainBalance || '0');
+const currentPlayBalance = Number(playBalance || '0');
+localStorage.setItem('bigboss_demo_balance', '0');
+localStorage.setItem('bigboss_play_wallet', String(currentPlayBalance + legacyMainBalance));
+localStorage.setItem(WALLET_MIGRATION_KEY, '1');
+}
+initializeWalletBalances();
 function showRulesModal() {
 alert('Bigboss Bingo Rules:\n1. Pick 1 or 2 Cartela cards (1-600).\n2. Complete any row, column, or diagonal to win.\n3. Automatic mode marks called numbers and claims BINGO for you.');
 }
@@ -83,9 +100,6 @@ phone: contact?.phone_number || 'Verified',
 registeredAt: new Date().toISOString()
 };
 localStorage.setItem(REG_KEY, JSON.stringify(profile));
-if (localStorage.getItem('bigboss_demo_balance') === null) {
-localStorage.setItem('bigboss_demo_balance', '10');
-}
 document.getElementById('register-gate').classList.add('hidden');
 renderWalletScreen();
 renderProfileScreen();
@@ -326,13 +340,9 @@ const betAmount = chosen.length * currentStake;
 if (betAmount <= 0 || roundBetDeducted > 0) return true;
 const mainBal = Number(localStorage.getItem('bigboss_demo_balance') || '0');
 const playBal = Number(localStorage.getItem('bigboss_play_wallet') || '0');
-if (mainBal >= betAmount) {
-localStorage.setItem('bigboss_demo_balance', String(mainBal - betAmount));
-roundBetDeducted = betAmount;
-recordWalletTx(`Card Bet (${chosen.length}x ${currentStake})`, -betAmount);
-} else if (mainBal + playBal >= betAmount) {
-const fromMain = Math.min(mainBal, betAmount);
-const fromPlay = betAmount - fromMain;
+if (mainBal + playBal >= betAmount) {
+const fromPlay = Math.min(playBal, betAmount);
+const fromMain = betAmount - fromPlay;
 localStorage.setItem('bigboss_demo_balance', String(mainBal - fromMain));
 localStorage.setItem('bigboss_play_wallet', String(playBal - fromPlay));
 roundBetDeducted = betAmount;
@@ -663,8 +673,10 @@ function handleWalletDeposit() {
 const statusEl = document.getElementById('deposit-status');
 const phoneEl = document.getElementById('deposit-admin-phone');
 const balEl = document.getElementById('deposit-modal-balance');
-const mainBal = Number(localStorage.getItem('bigboss_demo_balance') || '0');
-if (balEl) balEl.textContent = `${mainBal.toFixed(2)} ETB`;
+const playBal = Number(localStorage.getItem('bigboss_play_wallet') || '0');
+if (balEl) balEl.textContent = `${playBal.toFixed(2)} ETB`;
+const balanceLabel = document.querySelector('#deposit-modal .deposit-balance-lbl');
+if (balanceLabel) balanceLabel.textContent = 'PLAY BALANCE';
 if (phoneEl) phoneEl.textContent = ADMIN_PHONE;
 if (statusEl) {
 statusEl.textContent = '';
@@ -703,8 +715,8 @@ statusEl.style.color = '#fda4af';
 statusEl.textContent = 'Please paste the exact SMS confirmation message (ሚሴጅ) you received.';
 return;
 }
-const mainBal = Number(localStorage.getItem('bigboss_demo_balance') || '0') + amt;
-localStorage.setItem('bigboss_demo_balance', String(mainBal));
+const playBal = Number(localStorage.getItem('bigboss_play_wallet') || '0') + amt;
+localStorage.setItem('bigboss_play_wallet', String(playBal));
 const requests = JSON.parse(localStorage.getItem('bigboss_deposit_requests') || '[]');
 requests.unshift({
 phone: ADMIN_PHONE,
@@ -713,13 +725,13 @@ sms,
 time: new Date().toISOString()
 });
 localStorage.setItem('bigboss_deposit_requests', JSON.stringify(requests.slice(0, 30)));
-recordWalletTx(`Deposit (${ADMIN_PHONE})`, amt);
+recordWalletTx(`Deposit to Play Wallet (${ADMIN_PHONE})`, amt);
 renderWalletScreen();
 renderProfileScreen();
 syncHud();
 if (!document.getElementById('wallet-history-panel').classList.contains('hidden')) renderWalletHistory();
 closeDepositModal();
-alert(`Deposit request of ${amt} Birr submitted for ${ADMIN_PHONE}.`);
+alert(`Deposit request of ${amt} Birr submitted for ${ADMIN_PHONE} and added to your Play Wallet.`);
 }
 function ensureWithdrawModal() {
 let modal = document.getElementById('withdraw-modal');

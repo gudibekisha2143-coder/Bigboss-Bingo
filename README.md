@@ -7,4 +7,4 @@ Open `workers.html` to preview the worker control dashboard. It currently uses s
 
 ## Shared bingo caller voice
 
-The bingo caller uses bundled, prerecorded clips in `audio/caller/`, so the same English male-sounding voice is heard across devices. The 75 clips were generated with eSpeak NG 1.51 using its `en-us` voice; no browser TTS voice is needed at runtime. eSpeak NG is licensed under GPL-3-or-later: https://github.com/espeak-ng/espeak-ng
+The bingo caller uses bundled, prerecorded Amharic clips in `audio/caller/`, so every player hears the same male voice across devices. The 75 clips were generated with eSpeak NG 1.51 using its `am` voice; no browser TTS voice is needed at runtime. eSpeak NG is licensed under GPL-3-or-later: https://github.com/espeak-ng/espeak-ng

@@ -295,6 +295,29 @@ osc.start(now);
 osc.stop(now + 0.23);
 } catch {}
 }
+function amharicNumber(num) {
+const units = ['', 'አንድ', 'ሁለት', 'ሶስት', 'አራት', 'አምስት', 'ስድስት', 'ሰባት', 'ስምንት', 'ዘጠኝ'];
+const tens = { 1: 'አስር', 2: 'ሃያ', 3: 'ሰላሳ', 4: 'አርባ', 5: 'ሃምሳ', 6: 'ስልሳ', 7: 'ሰባ' };
+if (num < 10) return units[num];
+if (num % 10 === 0) return tens[num / 10];
+return `${tens[Math.floor(num / 10)]} ${units[num % 10]}`;
+}
+function speakWithAmharicFallback(letter, num) {
+try {
+if (!('speechSynthesis' in window)) return;
+const letters = { B: 'ቢ', I: 'አይ', N: 'ኤን', G: 'ጂ', O: 'ኦ' };
+const utterance = new SpeechSynthesisUtterance(`${letters[letter] || letter} ${amharicNumber(num)}`);
+utterance.lang = 'am-ET';
+const voices = window.speechSynthesis.getVoices();
+const voice = voices.find(v => v.lang?.toLowerCase().startsWith('am')) ||
+voices.find(v => /mekdes|ameha|amharic/i.test(`${v.name} ${v.lang}`));
+if (voice) utterance.voice = voice;
+window.speechSynthesis.cancel();
+window.speechSynthesis.speak(utterance);
+} catch (error) {
+console.error('Amharic speech fallback failed:', error);
+}
+}
 function speakCalledNumber(letter, num) {
 if (soundMuted) return;
 playCallChime();
@@ -302,13 +325,27 @@ if (!callerAudio) {
 callerAudio = new Audio();
 callerAudio.preload = 'auto';
 }
+callerAudio.onerror = () => {
+if (callerAudio.dataset.fallbackUsed === '1') return;
+callerAudio.dataset.fallbackUsed = '1';
+speakWithAmharicFallback(letter, num);
+};
+callerAudio.dataset.fallbackUsed = '0';
 callerAudio.src = `audio/am/${letter}${num}.mp3`;
 callerAudio.currentTime = 0;
 try {
 const playback = callerAudio.play();
-playback?.catch(error => console.error('Bingo caller audio playback failed:', error));
+playback?.catch(error => {
+console.error('Bingo caller audio playback failed:', error);
+if (callerAudio.dataset.fallbackUsed === '1') return;
+callerAudio.dataset.fallbackUsed = '1';
+speakWithAmharicFallback(letter, num);
+});
 } catch (error) {
 console.error('Bingo caller audio playback failed:', error);
+if (callerAudio.dataset.fallbackUsed === '1') return;
+callerAudio.dataset.fallbackUsed = '1';
+speakWithAmharicFallback(letter, num);
 }
 }
 document.addEventListener('pointerdown', unlockAudio, { once: false, passive: true });

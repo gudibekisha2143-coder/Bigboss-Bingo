@@ -340,13 +340,9 @@ const betAmount = chosen.length * currentStake;
 if (betAmount <= 0 || roundBetDeducted > 0) return true;
 const mainBal = Number(localStorage.getItem('bigboss_demo_balance') || '0');
 const playBal = Number(localStorage.getItem('bigboss_play_wallet') || '0');
-if (mainBal >= betAmount) {
-localStorage.setItem('bigboss_demo_balance', String(mainBal - betAmount));
-roundBetDeducted = betAmount;
-recordWalletTx(`Card Bet (${chosen.length}x ${currentStake})`, -betAmount);
-} else if (mainBal + playBal >= betAmount) {
-const fromMain = Math.min(mainBal, betAmount);
-const fromPlay = betAmount - fromMain;
+if (mainBal + playBal >= betAmount) {
+const fromPlay = Math.min(playBal, betAmount);
+const fromMain = betAmount - fromPlay;
 localStorage.setItem('bigboss_demo_balance', String(mainBal - fromMain));
 localStorage.setItem('bigboss_play_wallet', String(playBal - fromPlay));
 roundBetDeducted = betAmount;

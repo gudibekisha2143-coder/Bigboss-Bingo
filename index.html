@@ -267,14 +267,12 @@ if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = n
 if (resetTo40) countdownRemaining = COUNTDOWN_SECONDS;
 }
 let audioCtx = null;
+let callerAudio = null;
 function unlockAudio() {
 try {
 const Ctx = window.AudioContext || window.webkitAudioContext;
 if (Ctx && !audioCtx) audioCtx = new Ctx();
 if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-if ('speechSynthesis' in window) {
-speechSynthesis.getVoices();
-}
 } catch {}
 }
 function playCallChime() {
@@ -300,20 +298,18 @@ osc.stop(now + 0.23);
 function speakCalledNumber(letter, num) {
 if (soundMuted) return;
 playCallChime();
-if ('speechSynthesis' in window) {
+if (!callerAudio) {
+callerAudio = new Audio();
+callerAudio.preload = 'auto';
+callerAudio.addEventListener('error', () => console.error('Bingo caller audio failed to load:', callerAudio.currentSrc));
+}
+callerAudio.src = `audio/caller/${letter}${num}.wav`;
+callerAudio.currentTime = 0;
 try {
-const phrase = `${letter} ${num}`;
-const u = new SpeechSynthesisUtterance(phrase);
-u.lang = 'en-US';
-u.rate = 1.0;
-u.pitch = 1.05;
-u.volume = 1.0;
-const voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
-const preferred = voices.find(v => /en/i.test(v.lang));
-if (preferred) u.voice = preferred;
-speechSynthesis.cancel();
-speechSynthesis.speak(u);
-} catch {}
+const playback = callerAudio.play();
+playback?.catch(error => console.error('Bingo caller audio playback failed:', error));
+} catch (error) {
+console.error('Bingo caller audio playback failed:', error);
 }
 }
 document.addEventListener('pointerdown', unlockAudio, { once: false, passive: true });

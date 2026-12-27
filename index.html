@@ -721,26 +721,112 @@ if (!document.getElementById('wallet-history-panel').classList.contains('hidden'
 closeDepositModal();
 alert(`Deposit request of ${amt} Birr submitted for ${ADMIN_PHONE}.`);
 }
+function ensureWithdrawModal() {
+let modal = document.getElementById('withdraw-modal');
+if (modal) return modal;
+document.body.insertAdjacentHTML('beforeend', `
+<div id="withdraw-modal" class="deposit-modal hidden" role="dialog" aria-modal="true" aria-labelledby="withdraw-title">
+  <div class="deposit-card">
+    <div class="deposit-header">
+      <div class="deposit-brand">
+        <div class="deposit-brand-icon">E</div>
+        <h3 class="deposit-title" id="withdraw-title">WALLET</h3>
+      </div>
+      <div style="display:flex;align-items:center;">
+        <div class="deposit-balance-pill">
+          <div class="deposit-balance-lbl">BALANCE</div>
+          <div class="deposit-balance-val" id="withdraw-modal-balance">0.00 ETB</div>
+        </div>
+        <button type="button" class="deposit-close-btn" onclick="closeWithdrawModal()" aria-label="Close withdrawal form">×</button>
+      </div>
+    </div>
+    <div class="deposit-user-strip">
+      <div class="deposit-user-left">
+        <div class="deposit-user-avatar">😎</div>
+        <div>
+          <div class="deposit-user-name">BIG BOSS 💀</div>
+          <div class="deposit-user-id" id="withdraw-player-id">PLAYER ID: #1792239916795891</div>
+        </div>
+      </div>
+      <div class="deposit-verified-tag">VERIFIED</div>
+    </div>
+    <div class="deposit-mode-tabs">
+      <button type="button" class="deposit-mode-btn" onclick="closeWithdrawModal();handleWalletDeposit()">💳 DEPOSIT</button>
+      <button type="button" class="deposit-mode-btn active" aria-current="page">↓ WITHDRAW</button>
+      <button type="button" class="deposit-mode-btn" onclick="closeWithdrawModal();openTab('wallet');switchWalletView('history')">↺ TRANSACTIONS</button>
+    </div>
+    <div class="deposit-provider-card" style="margin-bottom:10px;">
+      <div class="deposit-provider-name">TELEBIRR</div>
+      <div class="deposit-provider-sub">WITHDRAWAL METHOD</div>
+    </div>
+    <label class="deposit-label" for="withdraw-phone-input">TARGET ACCOUNT NUMBER</label>
+    <input type="tel" id="withdraw-phone-input" class="deposit-input" autocomplete="tel" placeholder="Enter Telebirr phone number" />
+    <label class="deposit-label" for="withdraw-amount-input">PAYOUT AMOUNT (ETB)</label>
+    <input type="number" id="withdraw-amount-input" class="deposit-input" min="100" step="any" placeholder="Min 100 ETB" />
+    <label class="deposit-label" for="withdraw-username-input">TELEBIRR USERNAME</label>
+    <input type="text" id="withdraw-username-input" class="deposit-input" autocomplete="username" placeholder="Enter Telebirr username" />
+    <div class="deposit-note">
+      <div class="deposit-note-icon">!</div>
+      <div>Minimum withdrawal is 100 ETB. Enter the phone number and Telebirr username for the account receiving the payout.</div>
+    </div>
+    <button type="button" class="deposit-submit-btn" onclick="submitWithdrawRequest()">↓ CONFIRM REQUEST</button>
+    <div id="withdraw-status" class="deposit-status" aria-live="polite"></div>
+  </div>
+</div>`);
+return document.getElementById('withdraw-modal');
+}
 function handleWalletWithdraw() {
+ensureWithdrawModal();
 const mainBal = Number(localStorage.getItem('bigboss_demo_balance') || '0');
-const input = prompt(`Enter withdraw amount (Available: ${mainBal} Birr):`, '');
-if (input === null) return;
-const amt = Number(input);
-if (!Number.isFinite(amt) || amt <= 0) {
-alert('Please enter a valid withdraw amount greater than 0.');
+document.getElementById('withdraw-modal-balance').textContent = `${mainBal.toFixed(2)} ETB`;
+document.getElementById('withdraw-phone-input').value = '';
+document.getElementById('withdraw-amount-input').value = '';
+document.getElementById('withdraw-username-input').value = '';
+const statusEl = document.getElementById('withdraw-status');
+statusEl.textContent = '';
+statusEl.style.color = '#facc15';
+document.getElementById('withdraw-modal').classList.remove('hidden');
+}
+function closeWithdrawModal() {
+document.getElementById('withdraw-modal')?.classList.add('hidden');
+}
+function submitWithdrawRequest() {
+const statusEl = document.getElementById('withdraw-status');
+const amt = Number(document.getElementById('withdraw-amount-input').value);
+const phone = document.getElementById('withdraw-phone-input').value.trim();
+const telebirrUsername = document.getElementById('withdraw-username-input').value.trim();
+if (!Number.isFinite(amt) || amt < 100) {
+statusEl.style.color = '#fda4af';
+statusEl.textContent = 'Please enter a valid withdrawal amount of at least 100 ETB.';
 return;
 }
+if (!phone) {
+statusEl.style.color = '#fda4af';
+statusEl.textContent = 'Please enter the phone number for the Telebirr account.';
+return;
+}
+if (!telebirrUsername) {
+statusEl.style.color = '#fda4af';
+statusEl.textContent = 'Please enter your Telebirr username.';
+return;
+}
+const mainBal = Number(localStorage.getItem('bigboss_demo_balance') || '0');
 if (amt > mainBal) {
-alert(`Insufficient balance. Available Main Wallet: ${mainBal} Birr.`);
+statusEl.style.color = '#fda4af';
+statusEl.textContent = `Insufficient balance. Available Main Wallet: ${mainBal} Birr.`;
 return;
 }
+const requests = JSON.parse(localStorage.getItem('bigboss_withdraw_requests') || '[]');
+requests.unshift({ phone, telebirrUsername, amount: amt, time: new Date().toISOString() });
+localStorage.setItem('bigboss_withdraw_requests', JSON.stringify(requests.slice(0, 30)));
 localStorage.setItem('bigboss_demo_balance', String(mainBal - amt));
-recordWalletTx('Withdraw', -amt);
+recordWalletTx(`Withdraw to ${phone}`, -amt);
 renderWalletScreen();
 renderProfileScreen();
 syncHud();
 if (!document.getElementById('wallet-history-panel').classList.contains('hidden')) renderWalletHistory();
-alert(`Withdraw request of ${amt} Birr submitted.`);
+closeWithdrawModal();
+alert(`Withdrawal request of ${amt} Birr submitted for ${phone}.`);
 }
 function refreshWalletUI() {
 const btn = document.getElementById('wallet-refresh-btn');

@@ -301,9 +301,21 @@ playCallChime();
 if (!callerAudio) {
 callerAudio = new Audio();
 callerAudio.preload = 'auto';
-callerAudio.addEventListener('error', () => console.error('Bingo caller audio failed to load:', callerAudio.currentSrc));
 }
-callerAudio.src = `audio/caller/${letter}${num}.wav`;
+callerAudio.onerror = () => {
+const fallbackSource = callerAudio.dataset.fallbackSource;
+if (!fallbackSource) {
+console.error('Bingo caller audio failed to load:', callerAudio.currentSrc);
+return;
+}
+callerAudio.dataset.fallbackSource = '';
+callerAudio.src = fallbackSource;
+callerAudio.currentTime = 0;
+const fallbackPlayback = callerAudio.play();
+fallbackPlayback?.catch(error => console.error('Bingo caller audio fallback playback failed:', error));
+};
+callerAudio.dataset.fallbackSource = `audio/caller/${letter}${num}.wav`;
+callerAudio.src = `audio/am/${letter}${num}.mp3`;
 callerAudio.currentTime = 0;
 try {
 const playback = callerAudio.play();

@@ -7,4 +7,11 @@ Open `workers.html` to preview the worker control dashboard. It currently uses s
 
 ## Shared bingo caller voice
 
-The bingo caller uses bundled, prerecorded Amharic clips in `audio/caller/`, so every player hears the same male voice across devices. The 75 clips were generated with eSpeak NG 1.51 using its `am` voice; no browser TTS voice is needed at runtime. eSpeak NG is licensed under GPL-3-or-later: https://github.com/espeak-ng/espeak-ng
+The bingo caller uses prerecorded Amharic MP3 clips from `audio/am/` when they are available, with the bundled WAV clips in `audio/caller/` as a fallback. To generate the 75 number calls and the `start`, `bingo`, and `next` phrases, install Edge TTS and run:
+
+```sh
+pip install edge-tts
+python generate_amharic_audio.py
+```
+
+The generator uses the `am-ET-MekdesNeural` voice. The browser plays the number clips directly; no browser text-to-speech voice is needed at runtime.

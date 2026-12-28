@@ -632,20 +632,7 @@ document.getElementById('wallet-main-amount').textContent = String(mainDisplay);
 document.getElementById('wallet-play-amount').textContent = Number(localStorage.getItem('bigboss_play_wallet') || '0').toFixed(1);
 }
 function handleWalletDeposit() {
-const statusEl = document.getElementById('deposit-status');
-const phoneEl = document.getElementById('deposit-admin-phone');
-const balEl = document.getElementById('deposit-modal-balance');
-const playBal = Number(localStorage.getItem('bigboss_play_wallet') || '0');
-if (balEl) balEl.textContent = `${playBal.toFixed(2)} ETB`;
-const balanceLabel = document.querySelector('#deposit-modal .deposit-balance-lbl');
-if (balanceLabel) balanceLabel.textContent = 'PLAY BALANCE';
-if (phoneEl) phoneEl.textContent = ADMIN_PHONE;
-if (statusEl) {
-statusEl.textContent = '';
-statusEl.style.color = '#facc15';
-}
-document.getElementById('deposit-sms-input').value = '';
-document.getElementById('deposit-modal').classList.remove('hidden');
+alert('Deposits are paused until admin approval is available.');
 }
 function closeDepositModal() {
 document.getElementById('deposit-modal').classList.add('hidden');
@@ -664,33 +651,7 @@ statusEl.textContent = provider
 }
 }
 function submitDepositRequest() {
-const statusEl = document.getElementById('deposit-status');
-const amt = Number(document.getElementById('deposit-amount-input').value);
-const sms = document.getElementById('deposit-sms-input').value.trim();
-if (!Number.isFinite(amt) || amt <= 0) {
-statusEl.style.color = '#fda4af';
-statusEl.textContent = 'Please enter a valid deposit amount greater than 0.';
-return;
-}
-if (!sms) {
-statusEl.style.color = '#fda4af';
-statusEl.textContent = 'Please paste the exact SMS confirmation message (ሚሴጅ) you received.';
-return;
-}
-const requests = JSON.parse(localStorage.getItem('bigboss_deposit_requests') || '[]');
-requests.unshift({
-id: `${Date.now()}-${requests.length}`,
-phone: ADMIN_PHONE,
-amount: amt,
-sms,
-time: new Date().toISOString(),
-status: 'pending'
-});
-localStorage.setItem('bigboss_deposit_requests', JSON.stringify(requests.slice(0, 30)));
-statusEl.style.color = '#facc15';
-statusEl.textContent = 'Saved locally as pending; admin verification is not connected.';
-closeDepositModal();
-alert(`Deposit request of ${amt} Birr was saved on this device only. Admin verification is not connected, and your wallet has not been credited.`);
+alert('Deposits are paused until admin approval is available.');
 }
 function ensureWithdrawModal() {
 let modal = document.getElementById('withdraw-modal');
@@ -830,7 +791,17 @@ function connectMultiplayer(stake = currentStake) {
 }
 
                 const depositNotice = document.querySelector('#deposit-modal .deposit-note div:last-child');
-if (depositNotice) depositNotice.textContent = 'Deposit requests stay on this device. Admin-bot verification is not connected, and no wallet credit is issued.';
+                if (depositNotice) depositNotice.textContent = 'Deposits are temporarily disabled until the admin approval system is available.';
 const depositSubmitButton = document.querySelector('#deposit-modal .deposit-submit-btn');
-if (depositSubmitButton) depositSubmitButton.textContent = 'SAVE PENDING REQUEST';
+                if (depositSubmitButton) {
+                depositSubmitButton.textContent = 'DEPOSITS PAUSED';
+                depositSubmitButton.disabled = true;
+                }
+                const depositActionButton = document.querySelector('.wallet-action-deposit');
+                if (depositActionButton) {
+                depositActionButton.disabled = true;
+                depositActionButton.innerHTML = '<span>💵</span><span>Deposits paused</span>';
+                depositActionButton.title = 'Deposits are paused until admin approval is available.';
+                depositActionButton.style.cursor = 'not-allowed';
+                }
 enforceRegistrationGate();</script></body></html>

@@ -237,6 +237,17 @@
       if ([0, 1, 2, 3, 4].every(i => markedState[i][4 - i])) return true;
       return false;
     }
+const MP_WS_BASE = "wss://bigboss-bingo-mp-api.onrender.com/ws";
+let mpSocket = null;
+
+function connectMultiplayer(stake = 10) {
+  if (mpSocket && mpSocket.readyState <= 1) return mpSocket;
+  mpSocket = new WebSocket(`${MP_WS_BASE}/${stake}`);
+  mpSocket.onopen = () => console.log("Connected to Bingo WS:", stake);
+  mpSocket.onmessage = (event) => console.log("WS message:", event.data);
+  mpSocket.onclose = () => console.log("Disconnected from Bingo WS");
+  return mpSocket;
+}
 
     initGame();
   </script>

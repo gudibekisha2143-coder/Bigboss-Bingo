@@ -865,4 +865,16 @@ document.getElementById('prof-invite').textContent = localStorage.getItem('bigbo
 document.getElementById('prof-earning').textContent = localStorage.getItem('bigboss_total_earning') || '0';
 document.getElementById('sound-toggle').checked = localStorage.getItem('bigboss_sound') !== '0';
 }
-enforceRegistrationGate();</script></body></html>
+const MP_WS_BASE = "wss://bigboss-bingo-mp-api.onrender.com/ws";
+let mpSocket = null;
+
+function connectMultiplayer(stake = currentStake) {
+  if (mpSocket && mpSocket.readyState <= 1) return mpSocket;
+  mpSocket = new WebSocket(`${MP_WS_BASE}/${stake}`);
+  mpSocket.onopen = () => console.log("Connected to Bingo WS:", stake);
+  mpSocket.onmessage = (event) => console.log("WS message:", event.data);
+  mpSocket.onclose = () => console.log("Disconnected from Bingo WS");
+  return mpSocket;
+}
+
+                enforceRegistrationGate();</script></body></html>

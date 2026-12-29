@@ -3,6 +3,8 @@ import random
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 app = FastAPI()
+MIN_WIN_CALL = 15
+MAX_WIN_CALL = 20
 
 # rooms[room_id] = {"stake": int, "players": set[WebSocket], "drawn": list[int]}
 rooms: dict[str, dict] = {}
@@ -23,11 +25,31 @@ async def bingo_ws(websocket: WebSocket, stake: int):
         while True:
             msg = await websocket.receive_json()
             if msg.get("action") == "draw":
+                if len(room["drawn"]) >= MAX_WIN_CALL:
+                    for client in list(room["players"]):
+                        await client.send_json({
+                            "type": "round_complete",
+                            "drawn": room["drawn"],
+                            "callCount": len(room["drawn"]),
+                        })
+                    continue
                 remaining = [n for n in range(1, 76) if n not in room["drawn"]]
                 if remaining:
                     num = random.choice(remaining)
                     room["drawn"].append(num)
                     for client in list(room["players"]):
-                        await client.send_json({"type": "number_drawn", "number": num, "drawn": room["drawn"]})
+                        await client.send_json({
+                            "type": "number_drawn",
+                            "number": num,
+                            "drawn": room["drawn"],
+                            "canClaim": len(room["drawn"]) >= MIN_WIN_CALL,
+                        })
+                    if len(room["drawn"]) >= MAX_WIN_CALL:
+                        for client in list(room["players"]):
+                            await client.send_json({
+                                "type": "round_complete",
+                                "drawn": room["drawn"],
+                                "callCount": len(room["drawn"]),
+                            })
     except WebSocketDisconnect:
         room["players"].discard(websocket)

@@ -5,6 +5,6 @@ Enjoy playing and win
 
 Open `workers.html` to preview the worker control dashboard. It currently uses sample data; start/stop actions only update the page and do not control a live Telegram bot. Connecting real workers requires a bot backend/API.
 
-## Shared bingo caller voice
+## Bingo rounds
 
-The bingo caller uses bundled, prerecorded Amharic clips in `audio/caller/`, so every player hears the same male voice across devices. The 75 clips were generated with eSpeak NG 1.51 using its `am` voice; no browser TTS voice is needed at runtime. eSpeak NG is licensed under GPL-3-or-later: https://github.com/espeak-ng/espeak-ng
+Rounds require at least 15 number calls and finish no later than call 20. Each browser seeds its local Play Wallet with 10, players can select one card in Room 10, and 10 is deducted from the Play Wallet when the game starts. Deposits are disabled until admin approval is available. Prizes are not credited; balances are local and not shared between players.

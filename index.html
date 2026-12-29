@@ -784,6 +784,27 @@ let mpSocket = null;
 function connectMultiplayer(stake = currentStake) {
   if (mpSocket && mpSocket.readyState <= 1) return mpSocket;
   mpSocket = new WebSocket(`${MP_WS_BASE}/${stake}`);
+  mpSocket.onopen = () => {
+    console.log("Connected to multiplayer room:", stake);
+  };
+  mpSocket.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    console.log("MP event:", data);
+    // Replace these with your existing UI functions once confirmed:
+    // if (data.number !== undefined) drawNumberOnBoard(data.number);
+  };
+  mpSocket.onclose = () => {
+    console.log("Disconnected from multiplayer room");
+  };
+  return mpSocket;
+}
+
+                const MP_WS_BASE = "wss://bigboss-bingo-mp-api.onrender.com/ws";
+let mpSocket = null;
+
+function connectMultiplayer(stake = currentStake) {
+  if (mpSocket && mpSocket.readyState <= 1) return mpSocket;
+  mpSocket = new WebSocket(`${MP_WS_BASE}/${stake}`);
   mpSocket.onopen = () => console.log("Connected to Bingo WS:", stake);
   mpSocket.onmessage = (event) => console.log("WS message:", event.data);
   mpSocket.onclose = () => console.log("Disconnected from Bingo WS");

@@ -797,20 +797,8 @@ function connectMultiplayer(stake = currentStake) {
     console.log("Disconnected from multiplayer room");
   };
   return mpSocket;
+
 }
-
-                const MP_WS_BASE = "wss://bigboss-bingo-mp-api.onrender.com/ws";
-let mpSocket = null;
-
-function connectMultiplayer(stake = currentStake) {
-  if (mpSocket && mpSocket.readyState <= 1) return mpSocket;
-  mpSocket = new WebSocket(`${MP_WS_BASE}/${stake}`);
-  mpSocket.onopen = () => console.log("Connected to Bingo WS:", stake);
-  mpSocket.onmessage = (event) => console.log("WS message:", event.data);
-  mpSocket.onclose = () => console.log("Disconnected from Bingo WS");
-  return mpSocket;
-}
-
                 const depositNotice = document.querySelector('#deposit-modal .deposit-note div:last-child');
                 if (depositNotice) depositNotice.textContent = 'Deposits are temporarily disabled until the admin approval system is available.';
 const depositSubmitButton = document.querySelector('#deposit-modal .deposit-submit-btn');

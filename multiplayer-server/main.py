@@ -53,3 +53,6 @@ async def bingo_ws(websocket: WebSocket, stake: int):
                             })
     except WebSocketDisconnect:
         room["players"].discard(websocket)
+        if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
